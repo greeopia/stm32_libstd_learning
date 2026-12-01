@@ -3,7 +3,7 @@
 
 #include "stm32f10x.h"
 
-/*PWM满量程，等于ARR+1，对应72MHz下的20kHz*/
+/*PWM满量程，等于ARR+1；72MHz时钟10分频后对应2kHz*/
 #define MOTOR_PWM_MAX		3600
 
 /*电机编号*/

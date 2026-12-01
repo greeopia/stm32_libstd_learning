@@ -5,9 +5,9 @@
   * 函    数：电机初始化
   * 参    数：无
   * 返 回 值：无
-  * 注意事项：PWM用TIM1_CH1，引脚固定为PA8，不需要重映射
+  * 注意事项：PWM用TIM1_CH1(PA8)、TIM1_CH2(PA9)，都不需要重映射
   *           TIM1挂在APB2上，别和TIM2~TIM4（APB1）搞混
-  *           方向引脚PB12~PB15上电全部拉低，电机保持不动
+  *           方向引脚上电默认设为反转（PB12/PB14低、PB13/PB15高），两个轮子上电就以20%占空比反转
   */
 void Motor_Init(void)
 {
@@ -20,23 +20,25 @@ void Motor_Init(void)
 	
 	/*PA8复用推挽输出，作为TIM1_CH1的PWM输出*/
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_AF_PP;
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_8;
-	GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_8 | GPIO_Pin_9;
+	GPIO_InitStructure.GPIO_Speed = GPIO_Speed_2MHz;
 	GPIO_Init(GPIOA, &GPIO_InitStructure);
 	
-	/*PB12~PB15推挽输出，作为方向引脚，先全部拉低*/
+	/*PB12~PB15推挽输出，作为方向引脚，默认 A/B 均为反转*/
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_Out_PP;
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_12 | GPIO_Pin_13 | GPIO_Pin_14 | GPIO_Pin_15;
+	GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
 	// PB12->IN1, PB13->IN2, PB14->IN3, PB15->IN4
 	GPIO_Init(GPIOB, &GPIO_InitStructure);
-	GPIO_ResetBits(GPIOB, GPIO_Pin_12);
-	GPIO_SetBits(GPIOB, GPIO_Pin_13);
+	GPIO_ResetBits(GPIOB, GPIO_Pin_12 | GPIO_Pin_14);
+	GPIO_SetBits(GPIOB, GPIO_Pin_13 | GPIO_Pin_15);
 	
+	/*时基单元，72MHz/(19+1)/(3599+1)=1kHz*/
 	/*时基单元，72MHz/(0+1)/(3599+1)=20kHz*/
 	TIM_TimeBaseInitStructure.TIM_ClockDivision = TIM_CKD_DIV1;
 	TIM_TimeBaseInitStructure.TIM_CounterMode = TIM_CounterMode_Up;
 	TIM_TimeBaseInitStructure.TIM_Period = MOTOR_PWM_MAX - 1;
-	TIM_TimeBaseInitStructure.TIM_Prescaler = 1 - 1;
+	TIM_TimeBaseInitStructure.TIM_Prescaler = 20 - 1;
 	TIM_TimeBaseInitStructure.TIM_RepetitionCounter = 0;
 	TIM_TimeBaseInit(TIM1, &TIM_TimeBaseInitStructure);
 	
@@ -47,8 +49,10 @@ void Motor_Init(void)
 	TIM_OCInitStructure.TIM_OCPolarity = TIM_OCPolarity_High;
 	TIM_OCInitStructure.TIM_Pulse = MOTOR_PWM_MAX / 5;		//20%占空比
 	TIM_OC1Init(TIM1, &TIM_OCInitStructure);
+	TIM_OC2Init(TIM1, &TIM_OCInitStructure);				//初始化通道2
 	
 	TIM_OC1PreloadConfig(TIM1, TIM_OCPreload_Enable);		//改CCR1在下个周期生效，不会产生毛刺
+	TIM_OC2PreloadConfig(TIM1, TIM_OCPreload_Enable);		//改CCR2在下个周期生效，不会产生毛刺
 	TIM_ARRPreloadConfig(TIM1, ENABLE);
 	
 	TIM_CtrlPWMOutputs(TIM1, ENABLE);						//高级定时器必须这一句，否则PA8没有波形
@@ -68,6 +72,7 @@ void Motor_SetDuty(uint16_t Duty)
 	}
 	
 	TIM_SetCompare1(TIM1, Duty);
+	TIM_SetCompare2(TIM1, Duty);
 }
 
 /**

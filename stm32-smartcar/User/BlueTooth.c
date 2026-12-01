@@ -7,8 +7,7 @@
 #include "motor.h"
 #include "PID.h"
 
-/* 临时诊断：CH0/1显示每100ms原始脉冲数；改回0恢复两轮速度。 */
-#define VOFA_SHOW_RAW_PULSES 0
+// 其实我很想参考RTOS stream/Hook来处理接收逻辑。。。看看之后能不能手写
 
 static volatile uint8_t tx_busy = 0, rx_busy = 0;
 #define U1_FRAME_SIZE 128
