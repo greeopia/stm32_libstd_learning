@@ -79,7 +79,7 @@ void key_update() {
 		Delay_ms(10);
 		if (GPIO_ReadInputDataBit(GPIOB, GPIO_Pin_14) == Bit_SET) {
 		
-			uint32_t now = GetTick();
+			static uint32_t last = 0;
 
 			switch (frame) {
 				case DATA : {
@@ -102,9 +102,11 @@ void key_update() {
 					OLED_ShowString(2, 3, ""); // D
 				} break;
 				case RECD : {
-					if (GetTick() - now > 2000) {
+					uint32_t now = GetTick();
+					if (now - last > 2000) {
 						NA = 0; NB = 0; NC = 0;
 					}
+					last = now;
 				} break;
 			}
 		}
